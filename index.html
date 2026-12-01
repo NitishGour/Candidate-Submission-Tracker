@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Candidate Submission Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <img class="brand-logo" src="logo.svg" alt="Candidate Submission Dashboard logo" width="44" height="44" />
+          <div>
+            <h1>Candidate Submission Dashboard</h1>
+            <p class="subtitle">Upload a resume to auto-fill candidate details, track submissions and interviews, then export to Excel.</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="bell-wrap">
+            <button type="button" class="bell-btn" id="bellBtn" aria-label="Interview reminders" title="Interview reminders">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              <span class="bell-badge" id="bellBadge" hidden>0</span>
+            </button>
+            <div class="reminder-panel" id="reminderPanel" hidden></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="addManualBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M12 5v14M5 12h14"/></svg>
+            Add manually
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main">
+      <section class="stats" id="stats"></section>
+
+      <section class="card">
+        <h2 class="card-title">Add a candidate from a resume</h2>
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a resume">
+          <div class="dropzone-idle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="dropzone-icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4l4 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            <p class="dropzone-title">Upload a resume to add a candidate</p>
+            <p class="dropzone-hint">Drag &amp; drop a <strong>PDF</strong> or <strong>DOCX</strong> file here, or click to browse.</p>
+            <p class="dropzone-sub">Name, email, phone and years of experience are filled automatically.</p>
+          </div>
+          <div class="dropzone-busy" hidden>
+            <span class="spinner"></span>
+            <p class="dropzone-title">Reading the resume &amp; detecting details…</p>
+            <p class="dropzone-sub">Parsing the file and pulling out the candidate's details.</p>
+          </div>
+        </div>
+        <input type="file" id="fileInput" accept=".pdf,.docx" hidden />
+        <p id="uploadError" class="alert alert-error" hidden></p>
+      </section>
+
+      <section class="toolbar card">
+        <div class="toolbar-left">
+          <input type="search" id="searchInput" class="input" placeholder="Search name, email, phone" />
+          <select id="statusFilter" class="input">
+            <option value="All">All statuses</option>
+            <option value="Process">Process</option>
+            <option value="Interviewed">Interviewed</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Selected">Selected</option>
+          </select>
+          <select id="monthFilter" class="input"></select>
+          <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+        </div>
+        <div class="toolbar-right">
+          <span class="muted" id="countLabel"></span>
+          <button type="button" class="btn btn-success" id="exportBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 6a2 2 0 012-2h8l4 4v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>
+            Export to Excel
+          </button>
+        </div>
+      </section>
+
+      <section id="tableWrap"></section>
+    </main>
+
+    <!-- Candidate form modal -->
+    <div class="modal" id="formModal" hidden>
+      <div class="modal-backdrop" data-close="form"></div>
+      <div class="modal-panel">
+        <div class="modal-head">
+          <div>
+            <h2 id="formTitle">New candidate</h2>
+            <p class="muted" id="formSubtitle">Review the auto-filled details and add the rest.</p>
+          </div>
+          <button type="button" class="icon-btn" data-close="form" aria-label="Close">&times;</button>
+        </div>
+        <form id="candidateForm" class="form-grid" autocomplete="off">
+          <div class="field span-2">
+            <label for="f_name">Full name *</label>
+            <input id="f_name" name="name" class="input" placeholder="e.g. Priya Sharma" />
+          </div>
+          <div class="field">
+            <label for="f_jobPost">Job Post</label>
+            <input id="f_jobPost" name="jobPost" class="input" placeholder="e.g. Java Developer" />
+          </div>
+          <div class="field">
+            <label for="f_email">Email</label>
+            <input id="f_email" name="email" class="input" placeholder="name@email.com" />
+          </div>
+          <div class="field">
+            <label for="f_phone">Phone number</label>
+            <input id="f_phone" name="phone" class="input" placeholder="+91 98765 43210" />
+          </div>
+          <div class="field">
+            <label for="f_exp">Years of experience</label>
+            <input id="f_exp" name="experienceYears" class="input" type="number" min="0" step="0.5" placeholder="e.g. 5" />
+          </div>
+          <div class="field">
+            <label for="f_subDate">Submission date</label>
+            <input id="f_subDate" name="submissionDate" class="input" type="date" />
+            <p class="hint">When this candidate was submitted (pick the actual date if added later).</p>
+          </div>
+          <div class="field">
+            <label for="f_status">Submission status</label>
+            <select id="f_status" name="status" class="input">
+              <option value="Process">Process</option>
+              <option value="Interviewed">Interviewed</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Selected">Selected</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f_idate">Interview date</label>
+            <input id="f_idate" name="interviewDate" class="input" type="date" />
+          </div>
+          <div class="field">
+            <label for="f_itime">Interview time</label>
+            <input id="f_itime" name="interviewTime" class="input" type="time" />
+          </div>
+          <div class="field span-2">
+            <label for="f_notes">Notes / updates</label>
+            <textarea id="f_notes" name="notes" class="input" rows="3" placeholder="Recruiter feedback, follow-up notes, etc."></textarea>
+          </div>
+          <p class="resume-note span-2" id="formResumeNote" hidden></p>
+          <p class="alert alert-error span-2" id="formError" hidden></p>
+          <div class="modal-actions span-2">
+            <button type="button" class="btn btn-ghost" data-close="form">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="formSubmit">Add candidate</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="alertBar" class="alert-bar" hidden>
+      <div class="alert-bar-text" id="alertBarText"></div>
+      <button type="button" class="mini-btn" id="alertDismiss">Dismiss</button>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+    <script>
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
