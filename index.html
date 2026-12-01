@@ -66,6 +66,12 @@
             <option value="Selected">Selected</option>
           </select>
           <select id="monthFilter" class="input"></select>
+          <select id="sortSelect" class="input" aria-label="Sort results">
+            <option value="submitted-desc">Sort: Date (newest)</option>
+            <option value="submitted-asc">Sort: Date (oldest)</option>
+            <option value="name-asc">Sort: Name (A–Z)</option>
+            <option value="name-desc">Sort: Name (Z–A)</option>
+          </select>
           <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
         </div>
         <div class="toolbar-right">
@@ -110,7 +116,7 @@
           </div>
           <div class="field">
             <label for="f_exp">Years of experience</label>
-            <input id="f_exp" name="experienceYears" class="input" type="number" min="0" step="0.5" placeholder="e.g. 5" />
+            <input id="f_exp" name="experienceYears" class="input" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 3.6" />
           </div>
           <div class="field">
             <label for="f_subDate">Submission date</label>
