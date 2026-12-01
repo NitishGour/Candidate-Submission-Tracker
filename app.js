@@ -13,7 +13,7 @@
 
   // ----- state -------------------------------------------------------------
   var candidates = load(STORAGE_KEY, []);
-  var filter = { query: '', status: 'All', month: 'All' };
+  var filter = { query: '', status: 'All', month: 'All', sort: 'submitted-desc' };
   var editingId = null;
   var prefillResume = '';
   var busy = false;
@@ -180,7 +180,15 @@
         return true;
       })
       .sort(function (a, b) {
-        return String(b.createdAt).localeCompare(String(a.createdAt));
+        if (filter.sort === 'name-asc' || filter.sort === 'name-desc') {
+          var byName = String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+          return filter.sort === 'name-asc' ? byName : -byName;
+        }
+        // Sort by submission date, then by the time the record was added.
+        var ka = (a.submissionDate || '') + '|' + (a.createdAt || '');
+        var kb = (b.submissionDate || '') + '|' + (b.createdAt || '');
+        var cmp = ka < kb ? -1 : ka > kb ? 1 : 0;
+        return filter.sort === 'submitted-asc' ? cmp : -cmp;
       });
   }
 
@@ -479,10 +487,10 @@
   function guessExperience(text) {
     // Explicit statements like "5 years of experience" / "7+ yrs".
     var explicit = text.match(
-      /(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)\s*(?:of\s*)?(?:professional\s*|work\s*|relevant\s*|total\s*|overall\s*)?(?:experience|exp)?/i
+      /(\d{1,2}(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\s*(?:of\s*)?(?:professional\s*|work\s*|relevant\s*|total\s*|overall\s*)?(?:experience|exp)?/i
     );
     var withKeyword = text.match(
-      /(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)[\s\S]{0,20}?(?:experience|exp)\b/i
+      /(\d{1,2}(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)[\s\S]{0,20}?(?:experience|exp)\b/i
     );
     if (withKeyword) return Number(withKeyword[1]);
     if (explicit && /\d/.test(explicit[1])) {
@@ -533,7 +541,7 @@
     }
 
     if (!found) return null;
-    var years = Math.round((totalMonths / 12) * 2) / 2;
+    var years = Math.round((totalMonths / 12) * 10) / 10;
     if (years > 60) years = 60;
     return years > 0 ? years : null;
   }
@@ -661,7 +669,9 @@
       ['Job Post', function (c) { return c.jobPost; }],
       ['Email', function (c) { return c.email; }],
       ['Phone', function (c) { return c.phone; }],
-      ['Experience (Years)', function (c) { return c.experienceYears; }],
+      ['Experience (Years)', function (c) {
+        return c.experienceYears === '' || c.experienceYears == null ? '' : Number(c.experienceYears);
+      }],
       ['Status', function (c) { return c.status; }],
       ['Submission Date', function (c) { return c.submissionDate; }],
       ['Interview Date', function (c) { return c.interviewDate; }],
@@ -907,11 +917,16 @@
       filter.month = e.target.value;
       renderTable();
     });
+    $('#sortSelect').addEventListener('change', function (e) {
+      filter.sort = e.target.value;
+      renderTable();
+    });
     $('#resetBtn').addEventListener('click', function () {
-      filter = { query: '', status: 'All', month: 'All' };
+      filter = { query: '', status: 'All', month: 'All', sort: 'submitted-desc' };
       $('#searchInput').value = '';
       $('#statusFilter').value = 'All';
       $('#monthFilter').value = 'All';
+      $('#sortSelect').value = 'submitted-desc';
       renderTable();
     });
 
