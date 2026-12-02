@@ -18,6 +18,30 @@
   var prefillResume = '';
   var busy = false;
 
+  // Each view maps to a <section class="view" data-view="..."> block.
+  var VIEWS = {
+    dashboard: { title: 'Dashboard', subtitle: 'Overview of your candidate pipeline' },
+    candidates: { title: 'Candidates', subtitle: 'Upload resumes, review and manage every submission' },
+    interviews: { title: 'Interviews', subtitle: 'Every scheduled interview and its reminder status' },
+    reports: { title: 'Reports', subtitle: 'Monthly performance and Excel exports' },
+  };
+  var currentView = 'dashboard';
+  var interviewRange = 'upcoming'; // upcoming | week | all
+  var reportMonth = 'All';
+
+  var STATUS_COLORS = { Process: '#2563eb', Interviewed: '#d97706', Rejected: '#e11d48', Selected: '#0d9488' };
+
+  var ICONS = {
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path stroke-linecap="round" d="M21 19v-1a4 4 0 00-3-3.87"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M8.4 12.4l2.6 2.6 4.6-5.2"/></svg>',
+    cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9 9l6 6M15 9l-6 6"/></svg>',
+    trend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l5-5 3 3 7-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 7h4v4"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>',
+  };
+
   // ----- helpers -----------------------------------------------------------
   function load(key, fallback) {
     try {
@@ -113,49 +137,323 @@
 
   // ----- rendering ---------------------------------------------------------
   function render() {
-    renderStats();
     renderMonthOptions();
     renderTable();
+    renderDashboard();
+    renderInterviews();
+    renderReports();
     renderBell();
+    renderNavCounts();
   }
 
-  function renderStats() {
-    var counts = { Total: candidates.length };
-    STATUSES.forEach(function (s) {
-      counts[s] = candidates.filter(function (c) {
-        return c.status === s;
-      }).length;
+  function statusCounts() {
+    var counts = { Process: 0, Interviewed: 0, Rejected: 0, Selected: 0 };
+    candidates.forEach(function (c) {
+      if (counts[c.status] != null) counts[c.status]++;
     });
-    var colors = {
-      Total: '#1e293b',
-      Process: '#2563eb',
-      Interviewed: '#d97706',
-      Rejected: '#e11d48',
-      Selected: '#059669',
-    };
-    var order = ['Total'].concat(STATUSES);
-    $('#stats').innerHTML = order
-      .map(function (label) {
-        return (
-          '<div class="stat"><div class="label">' +
-          label +
-          '</div><div class="value" style="color:' +
-          colors[label] +
-          '">' +
-          counts[label] +
-          '</div></div>'
-        );
-      })
-      .join('');
+    return counts;
   }
 
-  function renderMonthOptions() {
+  function monthList() {
     var seen = {};
     candidates.forEach(function (c) {
       var k = submissionMonth(c);
       if (k) seen[k] = true;
     });
-    var months = Object.keys(seen).sort().reverse();
+    return Object.keys(seen).sort().reverse();
+  }
+
+  // Every distinct submission month, oldest → newest, for trend charts.
+  function monthlySeries(count) {
+    var out = [];
+    var now = new Date();
+    for (var i = count - 1; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      out.push({
+        key: d.getFullYear() + '-' + pad(d.getMonth() + 1),
+        label: d.toLocaleDateString(undefined, { month: 'short' }),
+        count: 0,
+      });
+    }
+    var index = {};
+    out.forEach(function (o, i) {
+      index[o.key] = i;
+    });
+    candidates.forEach(function (c) {
+      var k = submissionMonth(c);
+      if (index[k] != null) out[index[k]].count++;
+    });
+    return out;
+  }
+
+  function kpiTile(opts) {
+    return (
+      '<div class="kpi" style="--kpi-color:' + opts.color + '">' +
+      '<div class="kpi-icon">' + opts.icon + '</div>' +
+      '<div class="kpi-body">' +
+      '<div class="kpi-label">' + esc(opts.label) + '</div>' +
+      '<div class="kpi-value">' + esc(opts.value) + '</div>' +
+      (opts.sub ? '<div class="kpi-sub">' + esc(opts.sub) + '</div>' : '') +
+      '</div></div>'
+    );
+  }
+
+  function renderNavCounts() {
+    $('#navCountCandidates').textContent = candidates.length || '';
+    var now = Date.now();
+    var soon = upcomingInterviews().filter(function (c) {
+      return interviewDateTime(c).getTime() >= now - 60000;
+    }).length;
+    $('#navCountInterviews').textContent = soon || '';
+  }
+
+  function renderDashboard() {
+    var counts = statusCounts();
+    var total = candidates.length;
+    var conversion = total ? Math.round((counts.Selected / total) * 100) : 0;
+
+    $('#kpiRow').innerHTML =
+      kpiTile({ label: 'Total', value: total, sub: 'candidates', color: '#2563eb', icon: ICONS.users }) +
+      kpiTile({ label: 'In process', value: counts.Process, sub: 'awaiting update', color: '#0ea5e9', icon: ICONS.clock }) +
+      kpiTile({ label: 'Interviewed', value: counts.Interviewed, sub: 'interview done', color: '#d97706', icon: ICONS.calendar }) +
+      kpiTile({ label: 'Selected', value: counts.Selected, sub: 'offers rolled', color: '#0d9488', icon: ICONS.check }) +
+      kpiTile({ label: 'Rejected', value: counts.Rejected, sub: 'not moving', color: '#e11d48', icon: ICONS.cross }) +
+      kpiTile({ label: 'Conversion', value: conversion + '%', sub: 'selected / total', color: '#7c3aed', icon: ICONS.trend });
+
+    renderTrendChart();
+    renderStatusChart(counts, total);
+    renderJobsChart();
+    renderUpcoming();
+  }
+
+  function renderTrendChart() {
+    var el = $('#chartTrend');
+    if (!candidates.length) {
+      el.innerHTML = '<div class="chart-empty">No submissions yet — upload a resume to see your trend.</div>';
+      return;
+    }
+    var series = monthlySeries(6);
+    var max = series.reduce(function (m, s) {
+      return Math.max(m, s.count);
+    }, 0);
+    el.innerHTML = series
+      .map(function (s, i) {
+        var pct = max ? Math.round((s.count / max) * 100) : 0;
+        var last = i === series.length - 1;
+        return (
+          '<div class="bar-col">' +
+          '<div class="bar-track"><div class="bar-fill' + (last ? ' accent' : '') + '" style="height:' +
+          (s.count ? Math.max(6, pct) : 2) + '%"><span class="bar-value">' + s.count + '</span></div></div>' +
+          '<div class="bar-label">' + esc(s.label) + '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
+  }
+
+  function renderStatusChart(counts, total) {
+    var el = $('#chartStatus');
+    if (!total) {
+      el.innerHTML = '<div class="chart-empty">No data yet.</div>';
+      return;
+    }
+    var rows = STATUSES.map(function (s) {
+      return { label: s, value: counts[s] || 0, color: STATUS_COLORS[s] };
+    });
+    var R = 52;
+    var C = 2 * Math.PI * R;
+    var offset = 0;
+    var segs = rows
+      .filter(function (r) {
+        return r.value > 0;
+      })
+      .map(function (r) {
+        var len = (r.value / total) * C;
+        var seg =
+          '<circle class="donut-seg" cx="60" cy="60" r="' + R + '" fill="none" stroke="' + r.color +
+          '" stroke-width="16" stroke-dasharray="' + len + ' ' + C + '" stroke-dashoffset="' + -offset + '" />';
+        offset += len;
+        return seg;
+      })
+      .join('');
+    var legend = rows
+      .map(function (r) {
+        return (
+          '<div class="legend-item"><span class="legend-dot" style="background:' + r.color + '"></span>' +
+          esc(r.label) + '<span class="legend-val">' + r.value + '</span></div>'
+        );
+      })
+      .join('');
+    el.innerHTML =
+      '<div class="donut-wrap"><svg viewBox="0 0 120 120"><g transform="rotate(-90 60 60)">' +
+      '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="#eef2f7" stroke-width="16" />' + segs +
+      '</g></svg><div class="donut-center"><strong>' + total + '</strong><span>Total</span></div></div>' +
+      '<div class="legend">' + legend + '</div>';
+  }
+
+  function renderJobsChart() {
+    var el = $('#chartJobs');
+    var map = {};
+    candidates.forEach(function (c) {
+      var job = (c.jobPost || '').trim();
+      if (!job) return;
+      map[job] = (map[job] || 0) + 1;
+    });
+    var rows = Object.keys(map)
+      .map(function (k) {
+        return { name: k, count: map[k] };
+      })
+      .sort(function (a, b) {
+        return b.count - a.count;
+      })
+      .slice(0, 5);
+    if (!rows.length) {
+      el.innerHTML = '<div class="chart-empty">Add a job post to a candidate to see this.</div>';
+      return;
+    }
+    var max = rows[0].count;
+    el.innerHTML = rows
+      .map(function (r) {
+        return (
+          '<div class="hbar-row"><span class="hbar-name" title="' + esc(r.name) + '">' + esc(r.name) + '</span>' +
+          '<span class="hbar-val">' + r.count + '</span>' +
+          '<div class="hbar-track"><div class="hbar-fill" style="width:' + Math.round((r.count / max) * 100) +
+          '%"></div></div></div>'
+        );
+      })
+      .join('');
+  }
+
+  // A single interview card, reused by the dashboard and the interviews view.
+  function interviewRowHtml(c) {
+    var dt = interviewDateTime(c);
+    var now = Date.now();
+    if (!dt) return '';
+    var diffMin = Math.round((dt.getTime() - now) / 60000);
+    var chipClass = dt.getTime() < now ? 'past' : diffMin <= 60 ? 'soon' : '';
+    var day = '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.interviewDate);
+    if (m) {
+      day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, {
+        weekday: 'short',
+      });
+    }
+    return (
+      '<div class="interview-row">' +
+      '<div class="interview-when"><div class="interview-day">' + esc(day || '—') + '</div>' +
+      '<div class="interview-date">' + esc(formatDateOnly(c.interviewDate)) + '</div></div>' +
+      '<div class="interview-main"><div class="interview-name">' + esc(c.name || 'Unnamed candidate') +
+      ' <span class="badge badge-' + esc(c.status) + '">' + esc(c.status) + '</span></div>' +
+      '<div class="interview-meta">' + esc(c.interviewTime || '') +
+      (c.jobPost ? ' · ' + esc(c.jobPost) : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</div></div>' +
+      '<div class="interview-actions"><span class="relative-chip ' + chipClass + '">' + esc(relativeTime(dt)) +
+      '</span><button class="mini-btn" data-action="edit" data-id="' + c.id + '">Edit</button></div>' +
+      '</div>'
+    );
+  }
+
+  function renderUpcoming() {
+    var list = upcomingInterviews()
+      .filter(function (c) {
+        return interviewDateTime(c).getTime() >= Date.now() - 60000;
+      })
+      .slice(0, 5);
+    var el = $('#upcomingList');
+    if (!list.length) {
+      el.innerHTML =
+        '<div class="chart-empty">No upcoming interviews. Add an interview date &amp; time to a candidate to see it here.</div>';
+      return;
+    }
+    el.innerHTML = list.map(interviewRowHtml).join('');
+  }
+
+  function renderInterviews() {
+    var now = Date.now();
+    var all = candidates
+      .filter(function (c) {
+        return interviewDateTime(c);
+      })
+      .sort(function (a, b) {
+        return interviewDateTime(a) - interviewDateTime(b);
+      });
+    var upcoming = all.filter(function (c) {
+      return interviewDateTime(c).getTime() >= now - 60000;
+    });
+    var week = upcoming.filter(function (c) {
+      return interviewDateTime(c).getTime() - now <= 7 * 24 * 60 * 60 * 1000;
+    });
+    var today = all.filter(function (c) {
+      return c.interviewDate === todayStr();
+    }).length;
+
+    $('#interviewKpiRow').innerHTML =
+      kpiTile({ label: 'Upcoming', value: upcoming.length, sub: 'still to come', color: '#2563eb', icon: ICONS.calendar }) +
+      kpiTile({ label: 'Next 7 days', value: week.length, sub: 'this week', color: '#0d9488', icon: ICONS.clock }) +
+      kpiTile({ label: 'Today', value: today, sub: 'interviews today', color: '#d97706', icon: ICONS.bell });
+
+    var list = interviewRange === 'week' ? week : interviewRange === 'all' ? all : upcoming;
+    var el = $('#interviewsFull');
+    if (!list.length) {
+      el.innerHTML = '<div class="chart-empty">No interviews to show for this filter.</div>';
+      return;
+    }
+    el.innerHTML = list.map(interviewRowHtml).join('');
+  }
+
+  function renderReports() {
+    var counts = statusCounts();
+    var total = candidates.length;
+    var conversion = total ? Math.round((counts.Selected / total) * 100) : 0;
+
+    $('#reportKpiRow').innerHTML =
+      kpiTile({ label: 'Total submitted', value: total, sub: 'all time', color: '#2563eb', icon: ICONS.users }) +
+      kpiTile({ label: 'Selected', value: counts.Selected, sub: 'placed', color: '#0d9488', icon: ICONS.check }) +
+      kpiTile({ label: 'Conversion', value: conversion + '%', sub: 'selected / total', color: '#7c3aed', icon: ICONS.trend });
+
+    var months = monthList();
+    var select = $('#reportMonth');
+    var html = '<option value="All">All months</option>';
+    months.forEach(function (m) {
+      html += '<option value="' + m + '">' + esc(monthLabel(m)) + '</option>';
+    });
+    select.innerHTML = html;
+    select.value = months.indexOf(reportMonth) >= 0 ? reportMonth : 'All';
+    if (select.value !== reportMonth) reportMonth = 'All';
+
+    var wrap = $('#reportTableWrap');
+    if (!months.length) {
+      wrap.innerHTML = '<div class="chart-empty">No submissions yet.</div>';
+      return;
+    }
+    var rows = months
+      .map(function (mo) {
+        var list = candidates.filter(function (c) {
+          return submissionMonth(c) === mo;
+        });
+        var sel = list.filter(function (c) {
+          return c.status === 'Selected';
+        }).length;
+        var rej = list.filter(function (c) {
+          return c.status === 'Rejected';
+        }).length;
+        var itv = list.filter(function (c) {
+          return c.status === 'Interviewed';
+        }).length;
+        var conv = list.length ? Math.round((sel / list.length) * 100) : 0;
+        return (
+          '<tr><td><strong>' + esc(monthLabel(mo)) + '</strong></td>' +
+          '<td>' + list.length + '</td><td>' + itv + '</td><td>' + sel + '</td><td>' + rej + '</td>' +
+          '<td>' + conv + '%</td></tr>'
+        );
+      })
+      .join('');
+    wrap.innerHTML =
+      '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Submitted</th><th>Interviewed</th>' +
+      '<th>Selected</th><th>Rejected</th><th>Conversion</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function renderMonthOptions() {
+    var months = monthList();
     var select = $('#monthFilter');
     var current = filter.month;
     var html = '<option value="All">All submission months</option>';
@@ -303,8 +601,8 @@
     setBusy(true);
 
     extractText(file)
-      .then(function (text) {
-        var data = parseResumeText(text);
+      .then(function (extracted) {
+        var data = parseResumeText(extracted);
         openForm(null, {
           name: data.name || '',
           email: data.email || '',
@@ -345,41 +643,108 @@
       })
       .then(function (pdf) {
         var pages = [];
+        var firstPageLines = [];
         var chain = Promise.resolve();
         for (var pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
           (function (n) {
             chain = chain.then(function () {
               return pdf.getPage(n).then(function (page) {
                 return page.getTextContent().then(function (content) {
-                  var text = '';
-                  var lastY = null;
-                  content.items.forEach(function (item) {
-                    var str = item.str || '';
-                    if (!str) return;
-                    // Each text item carries a transform matrix; index 5 is the
-                    // vertical position. A noticeable shift means a new line.
-                    var y = item.transform ? item.transform[5] : null;
-                    if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) {
-                      text += '\n';
-                    }
-                    text += str;
-                    if (item.hasEOL) {
-                      text += '\n';
-                      lastY = null;
-                    } else {
-                      text += ' ';
-                      if (y !== null) lastY = y;
-                    }
-                  });
-                  pages.push(text);
+                  var lines = groupPdfLines(content.items);
+                  pages.push(
+                    lines
+                      .map(function (l) {
+                        return l.text;
+                      })
+                      .join('\n')
+                  );
+                  if (n === 1) firstPageLines = lines;
                 });
               });
             });
           })(pageNo);
         }
         return chain.then(function () {
-          return pages.join('\n\n');
+          return {
+            text: pages.join('\n\n'),
+            // The name is usually the largest text near the top of page 1.
+            nameHints: nameHintsFromLines(firstPageLines),
+          };
         });
+      });
+  }
+
+  // Groups PDF text items into visual lines using their vertical position,
+  // then orders each line left-to-right so the words read correctly.
+  function groupPdfLines(items) {
+    var lines = [];
+    (items || []).forEach(function (item) {
+      var str = item.str;
+      if (!str || !str.trim()) return;
+      var t = item.transform || [1, 0, 0, 1, 0, 0];
+      var y = t[5];
+      var x = t[4];
+      var size = Math.abs(t[3]) || item.height || 0;
+      var line = null;
+      // Items on the same baseline share a y within a small tolerance.
+      for (var i = lines.length - 1; i >= 0 && i >= lines.length - 5; i--) {
+        if (Math.abs(lines[i].y - y) <= Math.max(2, size * 0.4)) {
+          line = lines[i];
+          break;
+        }
+      }
+      if (!line) {
+        line = { y: y, size: 0, parts: [] };
+        lines.push(line);
+      }
+      line.parts.push({ str: str, x: x, w: item.width || 0 });
+      if (size > line.size) line.size = size;
+    });
+
+    lines.forEach(function (l) {
+      l.parts.sort(function (a, b) {
+        return a.x - b.x;
+      });
+      var joined = '';
+      l.parts.forEach(function (p, idx) {
+        if (idx > 0) {
+          var prev = l.parts[idx - 1];
+          var gap = p.x - (prev.x + (prev.w || 0));
+          // A visible horizontal gap means a word break; otherwise the text
+          // pieces are fragments of the same word and must be glued together.
+          if (gap > Math.max(1, l.size * 0.22)) joined += ' ';
+        }
+        joined += p.str;
+      });
+      l.text = joined.replace(/\s+/g, ' ').trim();
+    });
+
+    lines.sort(function (a, b) {
+      return b.y - a.y;
+    });
+    return lines.filter(function (l) {
+      return l.text;
+    });
+  }
+
+  // Candidate name suggestions: the largest-font lines near the top of page 1.
+  function nameHintsFromLines(lines) {
+    var top = (lines || []).slice(0, 14);
+    if (!top.length) return [];
+    var maxSize = top.reduce(function (max, l) {
+      return Math.max(max, l.size || 0);
+    }, 0);
+    if (!maxSize) return [];
+    return top
+      .slice()
+      .sort(function (a, b) {
+        return (b.size || 0) - (a.size || 0);
+      })
+      .filter(function (l) {
+        return (l.size || 0) >= maxSize * 0.85;
+      })
+      .map(function (l) {
+        return l.text;
       });
   }
 
@@ -387,31 +752,64 @@
     if (!window.mammoth) return Promise.reject(new Error('DOCX library failed to load. Check your internet connection.'));
     return file.arrayBuffer().then(function (buffer) {
       return window.mammoth.extractRawText({ arrayBuffer: buffer }).then(function (result) {
-        return result.value;
+        return { text: result.value, nameHints: [] };
       });
     });
   }
 
   // ----- local resume parsing (no API key) ---------------------------------
-  function parseResumeText(rawText) {
-    var text = String(rawText || '').replace(/\r/g, '\n');
+  function parseResumeText(extracted) {
+    var raw = typeof extracted === 'string' ? extracted : (extracted && extracted.text) || '';
+    var hints = (extracted && extracted.nameHints) || [];
+    var text = normaliseResumeText(raw);
     if (text.replace(/\s/g, '').length < 5) {
-      throw new Error('Could not read enough text from the resume. It may be a scanned/image-only file.');
+      throw new Error(
+        'Could not read enough text from this file. If it is a scanned or image-only PDF, please type the details manually (or upload a text-based PDF/DOCX).'
+      );
     }
     return {
-      name: guessName(text),
+      name: guessName(text, hints),
       email: guessEmail(text),
       phone: guessPhone(text),
       experienceYears: guessExperience(text),
     };
   }
 
+  function normaliseResumeText(raw) {
+    return String(raw || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u00A0\u2000-\u200b\u202f\u205f\u3000\ufeff]/g, ' ')
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   function guessEmail(text) {
     var m = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-    return m ? m[0] : null;
+    return m ? m[0].replace(/[.,;:)]+$/, '') : null;
+  }
+
+  function normalisePhone(raw) {
+    var cleaned = String(raw || '')
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s(]+/, '')
+      .replace(/[\s).\-]+$/, '')
+      .trim();
+    var digits = cleaned.replace(/\D/g, '');
+    return digits.length >= 10 && digits.length <= 13 ? cleaned : null;
   }
 
   function guessPhone(text) {
+    // Prefer a number that sits next to a phone label.
+    var labelled = text.match(
+      /(?:phone|mobile|cell|contact|telephone|tel|whatsapp)\s*(?:no\.?|number)?\s*[:.\-]?\s*(\+?\d[\d\s().\-]{7,}\d)/i
+    );
+    if (labelled) {
+      var fromLabel = normalisePhone(labelled[1]);
+      if (fromLabel) return fromLabel;
+    }
+
     var re = /\+?\d[\d\s().-]{7,}\d/g;
     var best = null;
     var fallback = null;
@@ -420,6 +818,8 @@
       var raw = m[0].replace(/\s+/g, ' ').trim();
       var digits = raw.replace(/\D/g, '');
       if (digits.length < 10 || digits.length > 13) continue;
+      // Skip year spans such as "2019 - 2023".
+      if (/^(19|20)\d{2}(19|20)\d{2}$/.test(digits)) continue;
       if (!fallback) fallback = raw;
       if (raw.charAt(0) === '+') {
         best = raw;
@@ -429,28 +829,36 @@
     return best || fallback;
   }
 
-  function guessName(text) {
+  function cleanNameLine(s) {
+    return String(s || '')
+      .replace(/^(?:full\s+name|candidate\s+name|name|candidate)\s*[:\-]\s*/i, '')
+      .replace(/^[\s|•·–—,;:]+/, '')
+      .replace(/[\s|•·–—,;:]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function guessName(text, hints) {
     // Normalise lines and also split header-style lines on common separators
     // (e.g. "PRIYA SHARMA | priya@email.com | +91 98765 43210").
     var lines = [];
     text.split('\n').forEach(function (rawLine) {
       var line = rawLine.replace(/\s+/g, ' ').trim();
       if (!line) return;
-      var parts = line.split(/\s*[|•·–—]\s*/);
-      // If the split produced one part, keep the whole line; otherwise keep segments.
-      parts.forEach(function (part) {
-        part = part.trim();
+      line.split(/\s*[|•·–—]\s*/).forEach(function (part) {
+        part = cleanNameLine(part);
         if (part) lines.push(part);
       });
     });
 
-    var sectionSkip = /^(resume|curriculum vitae|cv|profile|summary|objective|about|contact|details|personal|education|skills|projects|experience|work|professional|employment|achievements|certifications|declaration|references|hobbies|languages|interests|activities|awards|publications|address|computer|technical|academic)\b/i;
-    var inlineSkip = /(resume|curriculum vitae|@|linkedin|github|http|www\.|\.com)/i;
+    var sectionSkip = /^(resume|curriculum vitae|cv|profile|summary|objective|about|contact|details|personal|education|skills|projects|experience|work|professional|employment|achievements|certifications|declaration|references|hobbies|languages|interests|activities|awards|publications|address|computer|technical|academic|name|email|phone|mobile)\b/i;
+    var inlineSkip = /(resume|curriculum vitae|@|linkedin|github|http|www\.|\.com|\b(?:email|phone|mobile|telephone|address|dob|date of birth)\b)/i;
     var titles = /\b(engineer|developer|manager|analyst|designer|consultant|specialist|architect|intern|student|lead|administrator|executive|officer|scientist|accountant|recruiter|tester|programmer|teacher|nurse|doctor|assistant|associate|director|head|supervisor|technician|coordinator)\b/i;
 
     function looksLikeName(s, minWords) {
+      if (!s) return false;
       if (s.length < 3 || s.length > 45) return false;
-      if (/\d/.test(s)) return false;
+      if (/[\d@]/.test(s)) return false;
       if (inlineSkip.test(s)) return false;
       if (sectionSkip.test(s)) return false;
       if (titles.test(s)) return false;
@@ -465,6 +873,16 @@
       }).length;
       // Typical names are Title Case; also accept a fully upper-case line.
       return capitalized === words.length || s === s.toUpperCase();
+    }
+
+    // (a) The largest-font line near the top of page 1 is usually the name.
+    var hintList = (hints || []).map(cleanNameLine);
+    var h;
+    for (h = 0; h < hintList.length; h++) {
+      if (looksLikeName(hintList[h], 2)) return hintList[h];
+    }
+    for (h = 0; h < hintList.length; h++) {
+      if (looksLikeName(hintList[h], 1)) return hintList[h];
     }
 
     var scan = lines.slice(0, 30);
@@ -656,9 +1074,26 @@
   }
 
   // ----- excel export ------------------------------------------------------
-  function exportExcel() {
-    var list = getFiltered();
-    if (!list.length) return;
+  function exportExcel(monthOverride) {
+    // When used directly as a click listener the first argument is the event,
+    // so only treat it as a month when it is actually a string.
+    var month = typeof monthOverride === 'string' ? monthOverride : null;
+    // A month override ignores the Candidates-view filters and exports just that
+    // month ('All' = every record).
+    var list;
+    if (month === 'All') {
+      list = candidates.slice();
+    } else if (month) {
+      list = candidates.filter(function (c) {
+        return submissionMonth(c) === month;
+      });
+    } else {
+      list = getFiltered();
+    }
+    if (!list.length) {
+      toast('No candidates to export for this selection.');
+      return;
+    }
     if (!window.XLSX) {
       toast('Excel library failed to load. Check your internet connection.');
       return;
@@ -700,7 +1135,11 @@
 
     var workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Candidates');
-    var suffix = filter.month !== 'All' ? filter.month : new Date().toISOString().slice(0, 10);
+    var suffix = month && month !== 'All'
+      ? month
+      : filter.month !== 'All'
+      ? filter.month
+      : new Date().toISOString().slice(0, 10);
     XLSX.writeFile(workbook, 'candidates-' + suffix + '.xlsx');
     toast('Exported ' + list.length + ' candidate(s) to Excel.');
   }
@@ -869,10 +1308,73 @@
     });
   }
 
+  // ----- view routing ------------------------------------------------------
+  function switchView(name) {
+    if (!VIEWS[name]) return;
+    currentView = name;
+    document.querySelectorAll('.view').forEach(function (v) {
+      v.hidden = v.getAttribute('data-view') !== name;
+    });
+    $('#pageTitle').textContent = VIEWS[name].title;
+    $('#pageSubtitle').textContent = VIEWS[name].subtitle;
+    document.querySelectorAll('#sidebarNav .nav-item').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-view') === name);
+    });
+    $('#appShell').classList.remove('nav-open');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    render();
+  }
+
   // ----- events ------------------------------------------------------------
   function init() {
     var dropzone = $('#dropzone');
     var fileInput = $('#fileInput');
+
+    // Sidebar navigation + mobile drawer.
+    document.querySelectorAll('#sidebarNav .nav-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchView(btn.getAttribute('data-view'));
+      });
+    });
+    document.querySelectorAll('[data-goto]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchView(btn.getAttribute('data-goto'));
+      });
+    });
+    $('#menuToggle').addEventListener('click', function () {
+      $('#appShell').classList.toggle('nav-open');
+    });
+    $('#sidebarScrim').addEventListener('click', function () {
+      $('#appShell').classList.remove('nav-open');
+    });
+
+    // Reminder controls (sidebar).
+    var sideToggle = $('#soundToggleSide');
+    sideToggle.checked = soundOn;
+    sideToggle.addEventListener('change', function (e) {
+      soundOn = e.target.checked;
+      save(SOUND_KEY, soundOn);
+      if (soundOn) ringBell(true);
+    });
+    $('#testBellBtnSide').addEventListener('click', function () {
+      ensureAudio();
+      ringBell(true);
+    });
+    $('#enableNotifyBtnSide').addEventListener('click', enableBrowserAlerts);
+
+    // Interviews view filter.
+    $('#interviewRange').addEventListener('change', function (e) {
+      interviewRange = e.target.value;
+      renderInterviews();
+    });
+
+    // Reports view.
+    $('#reportMonth').addEventListener('change', function (e) {
+      reportMonth = e.target.value;
+    });
+    $('#reportExportBtn').addEventListener('click', function () {
+      exportExcel(reportMonth);
+    });
 
     dropzone.addEventListener('click', function () {
       if (!busy) fileInput.click();
