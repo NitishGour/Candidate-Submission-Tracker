@@ -3,88 +3,212 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Candidate Submission Dashboard</title>
+    <title>Submission Hub — Candidate Dashboard</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="app-header">
-      <div class="container header-inner">
-        <div class="brand">
-          <img class="brand-logo" src="logo.svg" alt="Candidate Submission Dashboard logo" width="44" height="44" />
-          <div>
-            <h1>Candidate Submission Dashboard</h1>
-            <p class="subtitle">Upload a resume to auto-fill candidate details, track submissions and interviews, then export to Excel.</p>
+    <div class="app-shell" id="appShell">
+      <!-- ============ SIDEBAR ============ -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <img class="sidebar-logo" src="logo.svg" alt="Submission Hub logo" width="40" height="40" />
+          <div class="sidebar-brand-text">
+            <strong>Submission Hub</strong>
+            <span>Candidate Dashboard</span>
           </div>
         </div>
-        <div class="header-actions">
-          <div class="bell-wrap">
-            <button type="button" class="bell-btn" id="bellBtn" aria-label="Interview reminders" title="Interview reminders">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-              <span class="bell-badge" id="bellBadge" hidden>0</span>
+
+        <nav class="sidebar-nav" id="sidebarNav">
+          <button type="button" class="nav-item active" data-view="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
+            <span>Dashboard</span>
+          </button>
+          <button type="button" class="nav-item" data-view="candidates">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path stroke-linecap="round" d="M21 19v-1a4 4 0 00-3-3.87M16.5 4.2a3.2 3.2 0 010 6"/></svg>
+            <span>Candidates</span>
+            <span class="nav-count" id="navCountCandidates"></span>
+          </button>
+          <button type="button" class="nav-item" data-view="interviews">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><rect x="3" y="5" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M3 10h18M8 3v4M16 3v4"/><path stroke-linecap="round" d="M12 14v3m0 0a1.6 1.6 0 100 .01"/></svg>
+            <span>Interviews</span>
+            <span class="nav-count" id="navCountInterviews"></span>
+          </button>
+          <button type="button" class="nav-item" data-view="reports">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><path stroke-linecap="round" d="M4 20V4m0 16h16"/><rect x="7" y="12" width="3" height="5" rx="1"/><rect x="12" y="8" width="3" height="9" rx="1"/><rect x="17" y="5" width="3" height="12" rx="1"/></svg>
+            <span>Reports</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <p class="sidebar-foot-title">Reminders</p>
+          <label class="switch"><input type="checkbox" id="soundToggleSide" /> Bell sound</label>
+          <button type="button" class="mini-btn" id="testBellBtnSide">Test bell</button>
+          <button type="button" class="mini-btn" id="enableNotifyBtnSide">Enable alerts</button>
+        </div>
+      </aside>
+      <div class="sidebar-scrim" id="sidebarScrim"></div>
+
+      <!-- ============ MAIN ============ -->
+      <div class="app-body">
+        <header class="topbar">
+          <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="nav-icon"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="topbar-title">
+            <h1 id="pageTitle">Dashboard</h1>
+            <p id="pageSubtitle">Overview of your candidate pipeline</p>
+          </div>
+          <div class="topbar-actions">
+            <div class="bell-wrap">
+              <button type="button" class="bell-btn" id="bellBtn" aria-label="Interview reminders" title="Interview reminders">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                <span class="bell-badge" id="bellBadge" hidden>0</span>
+              </button>
+              <div class="reminder-panel" id="reminderPanel" hidden></div>
+            </div>
+            <button type="button" class="btn btn-primary" id="addManualBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M12 5v14M5 12h14"/></svg>
+              <span class="btn-label">Add candidate</span>
             </button>
-            <div class="reminder-panel" id="reminderPanel" hidden></div>
           </div>
-          <button type="button" class="btn btn-primary" id="addManualBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M12 5v14M5 12h14"/></svg>
-            Add manually
-          </button>
-        </div>
+        </header>
+
+        <main class="content">
+          <!-- ---------- DASHBOARD ---------- -->
+          <section class="view" data-view="dashboard" id="view-dashboard">
+            <div class="kpi-row" id="kpiRow"></div>
+
+            <div class="analytics-grid">
+              <section class="card chart-card span-wide">
+                <div class="card-head">
+                  <h2 class="card-title">Submission trend</h2>
+                  <span class="muted">Last 6 months</span>
+                </div>
+                <div id="chartTrend" class="bar-chart"></div>
+              </section>
+
+              <section class="card chart-card">
+                <div class="card-head">
+                  <h2 class="card-title">Pipeline breakdown</h2>
+                </div>
+                <div id="chartStatus" class="donut-chart"></div>
+              </section>
+
+              <section class="card chart-card">
+                <div class="card-head">
+                  <h2 class="card-title">Top job posts</h2>
+                </div>
+                <div id="chartJobs" class="hbar-chart"></div>
+              </section>
+            </div>
+
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">Upcoming interviews</h2>
+                <button type="button" class="mini-btn" data-goto="interviews">View all</button>
+              </div>
+              <div id="upcomingList" class="interview-list"></div>
+            </section>
+          </section>
+
+          <!-- ---------- CANDIDATES ---------- -->
+          <section class="view" data-view="candidates" id="view-candidates" hidden>
+            <section class="card">
+              <h2 class="card-title">Add a candidate from a resume</h2>
+              <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a resume">
+                <div class="dropzone-idle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="dropzone-icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4l4 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+                  <p class="dropzone-title">Upload a resume to add a candidate</p>
+                  <p class="dropzone-hint">Drag &amp; drop a <strong>PDF</strong> or <strong>DOCX</strong> file here, or click to browse.</p>
+                  <p class="dropzone-sub">Name, email, phone and years of experience are filled automatically.</p>
+                </div>
+                <div class="dropzone-busy" hidden>
+                  <span class="spinner"></span>
+                  <p class="dropzone-title">Reading the resume &amp; detecting details…</p>
+                  <p class="dropzone-sub">Parsing the file and pulling out the candidate's details.</p>
+                </div>
+              </div>
+              <input type="file" id="fileInput" accept=".pdf,.docx" hidden />
+              <p id="uploadError" class="alert alert-error" hidden></p>
+            </section>
+
+            <section class="toolbar card">
+              <div class="toolbar-left">
+                <input type="search" id="searchInput" class="input" placeholder="Search name, email, phone" />
+                <select id="statusFilter" class="input">
+                  <option value="All">All statuses</option>
+                  <option value="Process">Process</option>
+                  <option value="Interviewed">Interviewed</option>
+                  <option value="Rejected">Rejected</option>
+                  <option value="Selected">Selected</option>
+                </select>
+                <select id="monthFilter" class="input"></select>
+                <select id="sortSelect" class="input" aria-label="Sort results">
+                  <option value="submitted-desc">Sort: Date (newest)</option>
+                  <option value="submitted-asc">Sort: Date (oldest)</option>
+                  <option value="name-asc">Sort: Name (A–Z)</option>
+                  <option value="name-desc">Sort: Name (Z–A)</option>
+                </select>
+                <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+              </div>
+              <div class="toolbar-right">
+                <span class="muted" id="countLabel"></span>
+                <button type="button" class="btn btn-success" id="exportBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 6a2 2 0 012-2h8l4 4v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>
+                  Export to Excel
+                </button>
+              </div>
+            </section>
+
+            <section id="tableWrap"></section>
+          </section>
+
+          <!-- ---------- INTERVIEWS ---------- -->
+          <section class="view" data-view="interviews" id="view-interviews" hidden>
+            <div class="kpi-row kpi-row-sm" id="interviewKpiRow"></div>
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">Interview schedule</h2>
+                <select id="interviewRange" class="input input-sm">
+                  <option value="upcoming">Upcoming</option>
+                  <option value="week">Next 7 days</option>
+                  <option value="all">All scheduled</option>
+                </select>
+              </div>
+              <div id="interviewsFull" class="interview-list"></div>
+            </section>
+          </section>
+
+          <!-- ---------- REPORTS ---------- -->
+          <section class="view" data-view="reports" id="view-reports" hidden>
+            <div class="kpi-row kpi-row-sm" id="reportKpiRow"></div>
+
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">Export submissions to Excel</h2>
+              </div>
+              <p class="report-note">Download every candidate submitted in a chosen month (or all records) as a spreadsheet.</p>
+              <div class="report-export-row">
+                <select id="reportMonth" class="input"></select>
+                <button type="button" class="btn btn-success" id="reportExportBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 6a2 2 0 012-2h8l4 4v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>
+                  Download Excel
+                </button>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">Monthly performance</h2>
+                <span class="muted">Submissions, selections &amp; conversion by month</span>
+              </div>
+              <div id="reportTableWrap"></div>
+            </section>
+          </section>
+        </main>
       </div>
-    </header>
-
-    <main class="container main">
-      <section class="stats" id="stats"></section>
-
-      <section class="card">
-        <h2 class="card-title">Add a candidate from a resume</h2>
-        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a resume">
-          <div class="dropzone-idle">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="dropzone-icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4l4 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
-            <p class="dropzone-title">Upload a resume to add a candidate</p>
-            <p class="dropzone-hint">Drag &amp; drop a <strong>PDF</strong> or <strong>DOCX</strong> file here, or click to browse.</p>
-            <p class="dropzone-sub">Name, email, phone and years of experience are filled automatically.</p>
-          </div>
-          <div class="dropzone-busy" hidden>
-            <span class="spinner"></span>
-            <p class="dropzone-title">Reading the resume &amp; detecting details…</p>
-            <p class="dropzone-sub">Parsing the file and pulling out the candidate's details.</p>
-          </div>
-        </div>
-        <input type="file" id="fileInput" accept=".pdf,.docx" hidden />
-        <p id="uploadError" class="alert alert-error" hidden></p>
-      </section>
-
-      <section class="toolbar card">
-        <div class="toolbar-left">
-          <input type="search" id="searchInput" class="input" placeholder="Search name, email, phone" />
-          <select id="statusFilter" class="input">
-            <option value="All">All statuses</option>
-            <option value="Process">Process</option>
-            <option value="Interviewed">Interviewed</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Selected">Selected</option>
-          </select>
-          <select id="monthFilter" class="input"></select>
-          <select id="sortSelect" class="input" aria-label="Sort results">
-            <option value="submitted-desc">Sort: Date (newest)</option>
-            <option value="submitted-asc">Sort: Date (oldest)</option>
-            <option value="name-asc">Sort: Name (A–Z)</option>
-            <option value="name-desc">Sort: Name (Z–A)</option>
-          </select>
-          <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
-        </div>
-        <div class="toolbar-right">
-          <span class="muted" id="countLabel"></span>
-          <button type="button" class="btn btn-success" id="exportBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 6a2 2 0 012-2h8l4 4v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>
-            Export to Excel
-          </button>
-        </div>
-      </section>
-
-      <section id="tableWrap"></section>
-    </main>
+    </div>
 
     <!-- Candidate form modal -->
     <div class="modal" id="formModal" hidden>
