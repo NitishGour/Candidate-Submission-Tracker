@@ -1167,6 +1167,11 @@ tbody tr:hover {
   color: #b45309;
   border-color: #fde68a;
 }
+.badge-Hold {
+  background: #ede9fe;
+  color: #6d28d9;
+  border-color: #ddd6fe;
+}
 .badge-Rejected {
   background: #ffe4e6;
   color: #be123c;
@@ -1176,6 +1181,28 @@ tbody tr:hover {
   background: #ccfbf1;
   color: #0f766e;
   border-color: #99f6e4;
+}
+
+/* In-place status control (looks like a badge, behaves like a dropdown) */
+.status-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  line-height: 1.4;
+  padding-right: 24px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 9px 6px;
+}
+.status-select:hover {
+  filter: brightness(0.97);
+}
+.status-select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 /* Empty state */
