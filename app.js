@@ -13,7 +13,8 @@
 
   // ----- state -------------------------------------------------------------
   var candidates = load(STORAGE_KEY, []);
-  var filter = { query: '', status: 'All', month: 'All', sort: 'submitted-desc' };
+  var filter = { query: '', status: 'All', month: 'All', sort: 'submitted-desc', from: '', to: '' };
+  var dateBounds = null; // { min, max, minMs, maxMs, maxIndex } for the slider
   var editingId = null;
   var prefillResume = '';
   var busy = false;
@@ -124,6 +125,39 @@
     return monthKey(c.submissionDate || c.createdAt);
   }
 
+  // The yyyy-mm-dd date a candidate was submitted on, falling back to when the
+  // record was added. Returns '' when neither is available.
+  function submissionDateOnly(c) {
+    var m = /^(\d{4}-\d{2}-\d{2})/.exec(String(c.submissionDate || ''));
+    if (m) return m[1];
+    if (c.createdAt) {
+      var d = new Date(c.createdAt);
+      if (!isNaN(d.getTime())) return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+    return '';
+  }
+
+  function isoToMs(day) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  }
+
+  function msToIso(ms) {
+    var d = new Date(ms);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  // True when a candidate falls inside an inclusive [from, to] submission-date
+  // range. Empty bounds are open-ended.
+  function inDateRange(c, from, to) {
+    if (!from && !to) return true;
+    var d = submissionDateOnly(c);
+    if (!d) return false;
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  }
+
   var toastTimer;
   function toast(message) {
     var el = $('#toast');
@@ -138,6 +172,7 @@
   // ----- rendering ---------------------------------------------------------
   function render() {
     renderMonthOptions();
+    renderDateControls();
     renderTable();
     renderDashboard();
     renderInterviews();
@@ -465,12 +500,140 @@
     if (select.value !== filter.month) filter.month = 'All';
   }
 
+  // ----- submission date range (From–To + dual-handle slider) -------------
+  // Earliest & latest submission dates across all candidates, with the day
+  // span used to drive the slider.
+  function computeDateBounds() {
+    var min = '';
+    var max = '';
+    candidates.forEach(function (c) {
+      var d = submissionDateOnly(c);
+      if (!d) return;
+      if (!min || d < min) min = d;
+      if (!max || d > max) max = d;
+    });
+    if (!min || !max) return null;
+    var minMs = isoToMs(min);
+    var maxMs = isoToMs(max);
+    return { min: min, max: max, minMs: minMs, maxMs: maxMs, maxIndex: Math.round((maxMs - minMs) / 86400000) };
+  }
+
+  function dateToIndex(day) {
+    if (!dateBounds || !day) return null;
+    var ms = isoToMs(day);
+    if (isNaN(ms)) return null;
+    var idx = Math.round((ms - dateBounds.minMs) / 86400000);
+    return Math.max(0, Math.min(dateBounds.maxIndex, idx));
+  }
+
+  function indexToDate(index) {
+    return msToIso(dateBounds.minMs + index * 86400000);
+  }
+
+  function updateRangeFill() {
+    var fromRange = $('#dateFromRange');
+    var toRange = $('#dateToRange');
+    var max = Number(fromRange.max) || 1;
+    var f = Number(fromRange.value);
+    var t = Number(toRange.value);
+    var pctF = max ? (f / max) * 100 : 0;
+    var pctT = max ? (t / max) * 100 : 100;
+    var fill = $('#rangeFill');
+    fill.style.left = pctF + '%';
+    fill.style.width = Math.max(0, pctT - pctF) + '%';
+  }
+
+  // When the two thumbs overlap, keep the one that can still move on top so
+  // either handle stays draggable.
+  function refreshSliderZIndex() {
+    var fromRange = $('#dateFromRange');
+    var toRange = $('#dateToRange');
+    var f = Number(fromRange.value);
+    var t = Number(toRange.value);
+    var max = Number(toRange.max) || 0;
+    if (f === t) {
+      var fromOnTop = t >= max;
+      fromRange.style.zIndex = fromOnTop ? 6 : 4;
+      toRange.style.zIndex = fromOnTop ? 4 : 6;
+    } else {
+      fromRange.style.zIndex = 4;
+      toRange.style.zIndex = 5;
+    }
+  }
+
+  // Reads the slider handles back into the filter, the From/To inputs and the
+  // table. Handles at the extremes mean "open-ended".
+  function applyRangeFilter() {
+    if (!dateBounds) return;
+    var fromRange = $('#dateFromRange');
+    var toRange = $('#dateToRange');
+    var f = Number(fromRange.value);
+    var t = Number(toRange.value);
+    if (f > t) f = t;
+    if (t < f) t = f;
+    fromRange.value = f;
+    toRange.value = t;
+    filter.from = f <= 0 ? '' : indexToDate(f);
+    filter.to = t >= Number(toRange.max) ? '' : indexToDate(t);
+    $('#dateFrom').value = filter.from;
+    $('#dateTo').value = filter.to;
+    updateRangeFill();
+    refreshSliderZIndex();
+    renderTable();
+  }
+
+  // Syncs the From/To inputs and the slider with the current filter & data.
+  function renderDateControls() {
+    dateBounds = computeDateBounds();
+
+    var fromInput = $('#dateFrom');
+    var toInput = $('#dateTo');
+    var slider = $('#dateRangeSlider');
+
+    // Drop any filtered dates that no longer sit inside the data's range.
+    if (dateBounds) {
+      if (filter.from && (filter.from < dateBounds.min || filter.from > dateBounds.max)) filter.from = '';
+      if (filter.to && (filter.to < dateBounds.min || filter.to > dateBounds.max)) filter.to = '';
+    }
+
+    fromInput.value = filter.from || '';
+    toInput.value = filter.to || '';
+
+    if (!dateBounds || dateBounds.maxIndex <= 0) {
+      slider.hidden = true;
+      return;
+    }
+
+    slider.hidden = false;
+    $('#dateRangeBounds').textContent =
+      formatDateOnly(dateBounds.min) + ' → ' + formatDateOnly(dateBounds.max);
+
+    var fromRange = $('#dateFromRange');
+    var toRange = $('#dateToRange');
+    fromRange.min = 0;
+    fromRange.max = dateBounds.maxIndex;
+    toRange.min = 0;
+    toRange.max = dateBounds.maxIndex;
+
+    var f = filter.from ? dateToIndex(filter.from) : 0;
+    var t = filter.to ? dateToIndex(filter.to) : dateBounds.maxIndex;
+    if (f == null) f = 0;
+    if (t == null) t = dateBounds.maxIndex;
+    if (f > t) f = t;
+    fromRange.value = f;
+    toRange.value = t;
+
+    updateRangeFill();
+    refreshSliderZIndex();
+  }
+
   function getFiltered() {
     var q = filter.query.trim().toLowerCase();
     return candidates
       .filter(function (c) {
         if (filter.status !== 'All' && c.status !== filter.status) return false;
         if (filter.month !== 'All' && submissionMonth(c) !== filter.month) return false;
+        if (!inDateRange(c, filter.from, filter.to)) return false;
         if (q) {
           var hay = (c.name + ' ' + (c.jobPost || '') + ' ' + c.email + ' ' + c.phone).toLowerCase();
           if (hay.indexOf(q) === -1) return false;
@@ -1074,12 +1237,13 @@
   }
 
   // ----- excel export ------------------------------------------------------
-  function exportExcel(monthOverride) {
+  function exportExcel(monthOverride, rangeOverride) {
     // When used directly as a click listener the first argument is the event,
     // so only treat it as a month when it is actually a string.
     var month = typeof monthOverride === 'string' ? monthOverride : null;
+    var range = rangeOverride && typeof rangeOverride === 'object' ? rangeOverride : null;
     // A month override ignores the Candidates-view filters and exports just that
-    // month ('All' = every record).
+    // month ('All' = every record); an optional range narrows it further.
     var list;
     if (month === 'All') {
       list = candidates.slice();
@@ -1089,6 +1253,11 @@
       });
     } else {
       list = getFiltered();
+    }
+    if (range && (range.from || range.to)) {
+      list = list.filter(function (c) {
+        return inDateRange(c, range.from, range.to);
+      });
     }
     if (!list.length) {
       toast('No candidates to export for this selection.');
@@ -1135,11 +1304,13 @@
 
     var workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Candidates');
-    var suffix = month && month !== 'All'
-      ? month
-      : filter.month !== 'All'
-      ? filter.month
-      : new Date().toISOString().slice(0, 10);
+    var rangeActive = range && (range.from || range.to);
+    var suffix;
+    if (month && month !== 'All') suffix = month;
+    else if (rangeActive) suffix = (range.from || 'start') + '_to_' + (range.to || 'end');
+    else if (filter.month !== 'All') suffix = filter.month;
+    else if (filter.from || filter.to) suffix = (filter.from || 'start') + '_to_' + (filter.to || 'end');
+    else suffix = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(workbook, 'candidates-' + suffix + '.xlsx');
     toast('Exported ' + list.length + ' candidate(s) to Excel.');
   }
@@ -1373,7 +1544,7 @@
       reportMonth = e.target.value;
     });
     $('#reportExportBtn').addEventListener('click', function () {
-      exportExcel(reportMonth);
+      exportExcel(reportMonth, { from: $('#reportFrom').value, to: $('#reportTo').value });
     });
 
     dropzone.addEventListener('click', function () {
@@ -1419,16 +1590,32 @@
       filter.month = e.target.value;
       renderTable();
     });
+    // Submission date range — From/To inputs stay in sync with the slider.
+    $('#dateFrom').addEventListener('change', function (e) {
+      filter.from = e.target.value || '';
+      if (filter.from && filter.to && filter.from > filter.to) filter.to = filter.from;
+      renderDateControls();
+      renderTable();
+    });
+    $('#dateTo').addEventListener('change', function (e) {
+      filter.to = e.target.value || '';
+      if (filter.from && filter.to && filter.to < filter.from) filter.from = filter.to;
+      renderDateControls();
+      renderTable();
+    });
+    $('#dateFromRange').addEventListener('input', applyRangeFilter);
+    $('#dateToRange').addEventListener('input', applyRangeFilter);
     $('#sortSelect').addEventListener('change', function (e) {
       filter.sort = e.target.value;
       renderTable();
     });
     $('#resetBtn').addEventListener('click', function () {
-      filter = { query: '', status: 'All', month: 'All', sort: 'submitted-desc' };
+      filter = { query: '', status: 'All', month: 'All', sort: 'submitted-desc', from: '', to: '' };
       $('#searchInput').value = '';
       $('#statusFilter').value = 'All';
       $('#monthFilter').value = 'All';
       $('#sortSelect').value = 'submitted-desc';
+      renderDateControls();
       renderTable();
     });
 
