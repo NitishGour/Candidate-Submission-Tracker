@@ -5,7 +5,7 @@
   'use strict';
 
   var STORAGE_KEY = 'candidate-dashboard:candidates:v1';
-  var STATUSES = ['Process', 'Interviewed', 'Rejected', 'Selected'];
+  var STATUSES = ['Process', 'Interviewed', 'Hold', 'Rejected', 'Selected'];
 
   var $ = function (sel) {
     return document.querySelector(sel);
@@ -30,7 +30,7 @@
   var interviewRange = 'upcoming'; // upcoming | week | all
   var reportMonth = 'All';
 
-  var STATUS_COLORS = { Process: '#2563eb', Interviewed: '#d97706', Rejected: '#e11d48', Selected: '#0d9488' };
+  var STATUS_COLORS = { Process: '#2563eb', Interviewed: '#d97706', Hold: '#7c3aed', Rejected: '#e11d48', Selected: '#0d9488' };
 
   var ICONS = {
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path stroke-linecap="round" d="M21 19v-1a4 4 0 00-3-3.87"/></svg>',
@@ -182,7 +182,7 @@
   }
 
   function statusCounts() {
-    var counts = { Process: 0, Interviewed: 0, Rejected: 0, Selected: 0 };
+    var counts = { Process: 0, Interviewed: 0, Hold: 0, Rejected: 0, Selected: 0 };
     candidates.forEach(function (c) {
       if (counts[c.status] != null) counts[c.status]++;
     });
@@ -690,6 +690,18 @@
       });
   }
 
+  // An in-place status control: renders as the status badge but drops down to
+  // change it without opening the edit form.
+  function statusSelectHtml(c) {
+    var options = STATUSES.map(function (s) {
+      return '<option value="' + s + '"' + (s === c.status ? ' selected' : '') + '>' + esc(s) + '</option>';
+    }).join('');
+    return (
+      '<select class="badge status-select badge-' + esc(c.status) + '" data-role="status" data-id="' + c.id +
+      '" aria-label="Change status">' + options + '</select>'
+    );
+  }
+
   function renderTable() {
     var list = getFiltered();
     $('#countLabel').textContent = 'Showing ' + list.length + ' of ' + candidates.length;
@@ -718,7 +730,7 @@
           '<td>' + esc(c.jobPost || '—') + '</td>' +
           '<td>' + esc(c.phone || '—') + '</td>' +
           '<td>' + exp + '</td>' +
-          '<td><span class="badge badge-' + esc(c.status) + '">' + esc(c.status) + '</span></td>' +
+          '<td>' + statusSelectHtml(c) + '</td>' +
           '<td>' + esc(interviewText(c)) + '</td>' +
           '<td>' + esc(c.submissionDate ? formatDateOnly(c.submissionDate) : '—') + '</td>' +
           '<td class="muted">' + esc(formatDateTime(c.createdAt)) + '</td>' +
@@ -1226,6 +1238,19 @@
     render();
   }
 
+  // Quick status change straight from the candidate table.
+  function setStatus(id, status) {
+    var target = candidates.filter(function (c) {
+      return c.id === id;
+    })[0];
+    if (!target || target.status === status) return;
+    target.status = status;
+    target.updatedAt = new Date().toISOString();
+    save(STORAGE_KEY, candidates);
+    toast((target.name || 'Candidate') + ' moved to ' + status + '.');
+    render();
+  }
+
   // ----- modal helpers -----------------------------------------------------
   function showModal(sel) {
     $(sel).hidden = false;
@@ -1645,6 +1670,12 @@
       } else if (btn.getAttribute('data-action') === 'delete') {
         deleteCandidate(id);
       }
+    });
+
+    $('#tableWrap').addEventListener('change', function (e) {
+      var sel = e.target.closest('select[data-role="status"]');
+      if (!sel) return;
+      setStatus(sel.getAttribute('data-id'), sel.value);
     });
 
     $('#alertDismiss').addEventListener('click', dismissAlert);
