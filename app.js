@@ -605,8 +605,6 @@
     }
 
     slider.hidden = false;
-    $('#dateRangeBounds').textContent =
-      formatDateOnly(dateBounds.min) + ' → ' + formatDateOnly(dateBounds.max);
 
     var fromRange = $('#dateFromRange');
     var toRange = $('#dateToRange');
