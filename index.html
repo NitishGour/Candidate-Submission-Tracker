@@ -144,6 +144,14 @@
                   <option value="Selected">Selected</option>
                 </select>
                 <select id="monthFilter" class="input"></select>
+                <label class="date-field">
+                  <span class="date-field-label">From</span>
+                  <input type="date" id="dateFrom" class="input input-sm" aria-label="Submitted from date" />
+                </label>
+                <label class="date-field">
+                  <span class="date-field-label">To</span>
+                  <input type="date" id="dateTo" class="input input-sm" aria-label="Submitted to date" />
+                </label>
                 <select id="sortSelect" class="input" aria-label="Sort results">
                   <option value="submitted-desc">Sort: Date (newest)</option>
                   <option value="submitted-asc">Sort: Date (oldest)</option>
@@ -158,6 +166,18 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 6a2 2 0 012-2h8l4 4v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>
                   Export to Excel
                 </button>
+              </div>
+
+              <div class="date-range-slider" id="dateRangeSlider" hidden>
+                <div class="date-range-head">
+                  <span class="date-range-title">Submission date range</span>
+                  <span class="muted" id="dateRangeBounds"></span>
+                </div>
+                <div class="range-slider">
+                  <div class="range-track"><span class="range-fill" id="rangeFill"></span></div>
+                  <input type="range" class="range-input" id="dateFromRange" min="0" max="1" step="1" value="0" aria-label="Earliest submission date" />
+                  <input type="range" class="range-input" id="dateToRange" min="0" max="1" step="1" value="1" aria-label="Latest submission date" />
+                </div>
               </div>
             </section>
 
@@ -188,9 +208,17 @@
               <div class="card-head">
                 <h2 class="card-title">Export submissions to Excel</h2>
               </div>
-              <p class="report-note">Download every candidate submitted in a chosen month (or all records) as a spreadsheet.</p>
+              <p class="report-note">Download every candidate submitted in a chosen month and/or a date range (or all records) as a spreadsheet.</p>
               <div class="report-export-row">
                 <select id="reportMonth" class="input"></select>
+                <label class="date-field">
+                  <span class="date-field-label">From</span>
+                  <input type="date" id="reportFrom" class="input" aria-label="Submitted from date" />
+                </label>
+                <label class="date-field">
+                  <span class="date-field-label">To</span>
+                  <input type="date" id="reportTo" class="input" aria-label="Submitted to date" />
+                </label>
                 <button type="button" class="btn btn-success" id="reportExportBtn">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M4 6a2 2 0 012-2h8l4 4v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/></svg>
                   Download Excel
