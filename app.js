@@ -5,7 +5,7 @@
   'use strict';
 
   var STORAGE_KEY = 'candidate-dashboard:candidates:v1';
-  var STATUSES = ['Process', 'Interviewed', 'Hold', 'Rejected', 'Selected'];
+  var STATUSES = ['Process', 'Interview', 'Hold', 'Rejected', 'Selected'];
 
   var $ = function (sel) {
     return document.querySelector(sel);
@@ -30,7 +30,7 @@
   var interviewRange = 'upcoming'; // upcoming | week | all
   var reportMonth = 'All';
 
-  var STATUS_COLORS = { Process: '#2563eb', Interviewed: '#d97706', Hold: '#7c3aed', Rejected: '#e11d48', Selected: '#0d9488' };
+  var STATUS_COLORS = { Process: '#2563eb', Interview: '#d97706', Hold: '#7c3aed', Rejected: '#e11d48', Selected: '#0d9488' };
 
   var ICONS = {
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path stroke-linecap="round" d="M21 19v-1a4 4 0 00-3-3.87"/></svg>',
@@ -182,7 +182,7 @@
   }
 
   function statusCounts() {
-    var counts = { Process: 0, Interviewed: 0, Hold: 0, Rejected: 0, Selected: 0 };
+    var counts = { Process: 0, Interview: 0, Hold: 0, Rejected: 0, Selected: 0 };
     candidates.forEach(function (c) {
       if (counts[c.status] != null) counts[c.status]++;
     });
@@ -250,7 +250,7 @@
     $('#kpiRow').innerHTML =
       kpiTile({ label: 'Total', value: total, sub: 'candidates', color: '#2563eb', icon: ICONS.users }) +
       kpiTile({ label: 'In process', value: counts.Process, sub: 'awaiting update', color: '#0ea5e9', icon: ICONS.clock }) +
-      kpiTile({ label: 'Interviewed', value: counts.Interviewed, sub: 'interview done', color: '#d97706', icon: ICONS.calendar }) +
+      kpiTile({ label: 'Interview', value: counts.Interview, sub: 'interview done', color: '#d97706', icon: ICONS.calendar }) +
       kpiTile({ label: 'Selected', value: counts.Selected, sub: 'offers rolled', color: '#0d9488', icon: ICONS.check }) +
       kpiTile({ label: 'Rejected', value: counts.Rejected, sub: 'not moving', color: '#e11d48', icon: ICONS.cross }) +
       kpiTile({ label: 'Conversion', value: conversion + '%', sub: 'selected / total', color: '#7c3aed', icon: ICONS.trend });
@@ -472,7 +472,7 @@
           return c.status === 'Rejected';
         }).length;
         var itv = list.filter(function (c) {
-          return c.status === 'Interviewed';
+          return c.status === 'Interview';
         }).length;
         var conv = list.length ? Math.round((sel / list.length) * 100) : 0;
         return (
@@ -483,7 +483,7 @@
       })
       .join('');
     wrap.innerHTML =
-      '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Submitted</th><th>Interviewed</th>' +
+      '<div class="table-scroll"><table><thead><tr><th>Month</th><th>Submitted</th><th>Interview</th>' +
       '<th>Selected</th><th>Rejected</th><th>Conversion</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
@@ -1483,6 +1483,7 @@
 
     var panel = $('#reminderPanel');
     panel.innerHTML = html;
+    panel.hidden = false;
 
     $('#reminderClose').addEventListener('click', function () {
       panel.hidden = true;
