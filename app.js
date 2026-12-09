@@ -1251,6 +1251,13 @@
     render();
   }
 
+  function editCandidate(id) {
+    var candidate = candidates.filter(function (c) {
+      return c.id === id;
+    })[0];
+    if (candidate) openForm(candidate, null);
+  }
+
   // ----- modal helpers -----------------------------------------------------
   function showModal(sel) {
     $(sel).hidden = false;
@@ -1663,13 +1670,17 @@
       if (!btn) return;
       var id = btn.getAttribute('data-id');
       if (btn.getAttribute('data-action') === 'edit') {
-        var candidate = candidates.filter(function (c) {
-          return c.id === id;
-        })[0];
-        if (candidate) openForm(candidate, null);
+        editCandidate(id);
       } else if (btn.getAttribute('data-action') === 'delete') {
         deleteCandidate(id);
       }
+    });
+
+    ['#interviewsFull', '#upcomingList'].forEach(function (selector) {
+      $(selector).addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-action="edit"]');
+        if (btn) editCandidate(btn.getAttribute('data-id'));
+      });
     });
 
     $('#tableWrap').addEventListener('change', function (e) {
