@@ -222,15 +222,23 @@
   }
 
   function kpiTile(opts) {
-    return (
-      '<div class="kpi" style="--kpi-color:' + opts.color + '">' +
+    var inner =
       '<div class="kpi-icon">' + opts.icon + '</div>' +
       '<div class="kpi-body">' +
       '<div class="kpi-label">' + esc(opts.label) + '</div>' +
       '<div class="kpi-value">' + esc(opts.value) + '</div>' +
       (opts.sub ? '<div class="kpi-sub">' + esc(opts.sub) + '</div>' : '') +
-      '</div></div>'
-    );
+      '</div>';
+
+    // Tiles with a status become buttons that jump to that filtered view.
+    if (opts.status) {
+      return (
+        '<button type="button" class="kpi kpi-clickable" data-filter-status="' + esc(opts.status) + '"' +
+        ' style="--kpi-color:' + opts.color + '" title="Show ' + esc(opts.label) + ' candidates">' +
+        inner + '</button>'
+      );
+    }
+    return '<div class="kpi" style="--kpi-color:' + opts.color + '">' + inner + '</div>';
   }
 
   function renderNavCounts() {
@@ -248,11 +256,11 @@
     var conversion = total ? Math.round((counts.Selected / total) * 100) : 0;
 
     $('#kpiRow').innerHTML =
-      kpiTile({ label: 'Total', value: total, sub: 'candidates', color: '#2563eb', icon: ICONS.users }) +
-      kpiTile({ label: 'In process', value: counts.Process, sub: 'awaiting update', color: '#0ea5e9', icon: ICONS.clock }) +
-      kpiTile({ label: 'Interview', value: counts.Interview, sub: 'interview done', color: '#d97706', icon: ICONS.calendar }) +
-      kpiTile({ label: 'Selected', value: counts.Selected, sub: 'offers rolled', color: '#0d9488', icon: ICONS.check }) +
-      kpiTile({ label: 'Rejected', value: counts.Rejected, sub: 'not moving', color: '#e11d48', icon: ICONS.cross }) +
+      kpiTile({ label: 'Total', value: total, sub: 'candidates', color: '#2563eb', icon: ICONS.users, status: 'All' }) +
+      kpiTile({ label: 'In process', value: counts.Process, sub: 'awaiting update', color: '#0ea5e9', icon: ICONS.clock, status: 'Process' }) +
+      kpiTile({ label: 'Interview', value: counts.Interview, sub: 'interview done', color: '#d97706', icon: ICONS.calendar, status: 'Interview' }) +
+      kpiTile({ label: 'Selected', value: counts.Selected, sub: 'offers rolled', color: '#0d9488', icon: ICONS.check, status: 'Selected' }) +
+      kpiTile({ label: 'Rejected', value: counts.Rejected, sub: 'not moving', color: '#e11d48', icon: ICONS.cross, status: 'Rejected' }) +
       kpiTile({ label: 'Conversion', value: conversion + '%', sub: 'selected / total', color: '#7c3aed', icon: ICONS.trend });
 
     renderTrendChart();
@@ -1542,6 +1550,17 @@
       btn.addEventListener('click', function () {
         switchView(btn.getAttribute('data-goto'));
       });
+    });
+
+    // Dashboard KPI tiles — click a status tile to see those candidates.
+    $('#kpiRow').addEventListener('click', function (e) {
+      var tile = e.target.closest('.kpi-clickable');
+      if (!tile) return;
+      var status = tile.getAttribute('data-filter-status');
+      filter.status = status;
+      $('#statusFilter').value = status;
+      switchView('candidates');
+      toast(status === 'All' ? 'Showing all candidates.' : 'Showing ' + status + ' candidates.');
     });
     $('#menuToggle').addEventListener('click', function () {
       $('#appShell').classList.toggle('nav-open');
