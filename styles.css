@@ -376,6 +376,25 @@ body {
   box-shadow: var(--shadow-md);
 }
 
+/* KPI tiles that filter the candidate list when clicked. */
+.kpi-clickable {
+  font-family: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.kpi-clickable:active {
+  transform: translateY(0);
+}
+
+.kpi-clickable:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
 .kpi-icon {
   width: 40px;
   height: 40px;
@@ -1162,7 +1181,7 @@ tbody tr:hover {
   color: #1d4ed8;
   border-color: #bfdbfe;
 }
-.badge-Interviewed {
+.badge-Interview {
   background: #fef3c7;
   color: #b45309;
   border-color: #fde68a;
