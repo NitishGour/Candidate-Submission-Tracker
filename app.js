@@ -710,6 +710,41 @@
     );
   }
 
+  // Explains an empty table by naming whichever filters are still active, so an
+  // empty result never looks like a broken filter.
+  function emptyStateHtml() {
+    if (!candidates.length) {
+      return (
+        '<p class="empty-title">No candidates yet.</p>' +
+        '<p class="empty-sub">Upload a resume above to add your first candidate.</p>'
+      );
+    }
+
+    var active = [];
+    if (filter.status !== 'All') active.push('status "' + filter.status + '"');
+    if (filter.month !== 'All') active.push('submitted in ' + monthLabel(filter.month));
+    if (filter.from || filter.to) {
+      active.push(
+        'submitted ' + (filter.from ? formatDateOnly(filter.from) : 'earliest') +
+        ' \u2192 ' + (filter.to ? formatDateOnly(filter.to) : 'latest')
+      );
+    }
+    if (filter.query.trim()) active.push('matching "' + filter.query.trim() + '"');
+
+    if (!active.length) {
+      return (
+        '<p class="empty-title">No candidates to show.</p>' +
+        '<p class="empty-sub">Upload a resume above or adjust the filters.</p>'
+      );
+    }
+
+    return (
+      '<p class="empty-title">No matching candidates.</p>' +
+      '<p class="empty-sub">No candidates with ' + esc(active.join(' and ')) +
+      '. Use Reset to clear the filters.</p>'
+    );
+  }
+
   function renderTable() {
     var list = getFiltered();
     $('#countLabel').textContent = 'Showing ' + list.length + ' of ' + candidates.length;
@@ -717,9 +752,7 @@
 
     var wrap = $('#tableWrap');
     if (list.length === 0) {
-      wrap.innerHTML =
-        '<div class="empty"><p class="empty-title">No candidates to show.</p>' +
-        '<p class="empty-sub">Upload a resume above or adjust the filters.</p></div>';
+      wrap.innerHTML = '<div class="empty">' + emptyStateHtml() + '</div>';
       return;
     }
 
