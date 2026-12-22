@@ -704,11 +704,16 @@
   // An in-place status control: renders as the status badge but drops down to
   // change it without opening the edit form.
   function statusSelectHtml(c) {
+    // When an interview level is tagged, show it on the badge (e.g. "L1 Interview")
+    // while the underlying value stays "Interview".
+    var badgeLabel = c.status === 'Interview' && c.interviewLevel ? c.interviewLevel : null;
     var options = STATUSES.map(function (s) {
-      return '<option value="' + s + '"' + (s === c.status ? ' selected' : '') + '>' + esc(s) + '</option>';
+      var label = s === c.status && badgeLabel ? badgeLabel : s;
+      return '<option value="' + s + '"' + (s === c.status ? ' selected' : '') + '>' + esc(label) + '</option>';
     }).join('');
+    var classes = 'badge status-select badge-' + esc(c.status);
     return (
-      '<select class="badge status-select badge-' + esc(c.status) + '" data-role="status" data-id="' + c.id +
+      '<select class="' + classes + '" data-role="status" data-id="' + c.id +
       '" aria-label="Change status">' + options + '</select>'
     );
   }
@@ -1346,6 +1351,7 @@
     target.updatedAt = new Date().toISOString();
     save(STORAGE_KEY, candidates);
     toast((target.name || 'Candidate') + ' tagged as ' + level + '.');
+    render();
   }
 
   function editCandidate(id) {
