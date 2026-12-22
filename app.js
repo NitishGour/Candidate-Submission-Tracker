@@ -18,6 +18,8 @@
   var editingId = null;
   var prefillResume = '';
   var busy = false;
+  var levelPopupId = null; // candidate whose interview-level box is open
+  var levelHideTimer = null;
 
   // Each view maps to a <section class="view" data-view="..."> block.
   var VIEWS = {
@@ -171,6 +173,7 @@
 
   // ----- rendering ---------------------------------------------------------
   function render() {
+    hideLevelPopup();
     renderMonthOptions();
     renderDateControls();
     renderTable();
@@ -1292,6 +1295,59 @@
     render();
   }
 
+  // ----- interview level tagging -------------------------------------------
+  // Hovering the "Interview" status badge reveals a tiny box to tag the
+  // interview level (L1 / L2). The candidate status is left unchanged.
+  function findCandidate(id) {
+    return candidates.filter(function (c) {
+      return c.id === id;
+    })[0];
+  }
+
+  function showLevelPopup(sel) {
+    cancelLevelHide();
+    var popup = $('#levelPopup');
+    var id = sel.getAttribute('data-id');
+    levelPopupId = id;
+    var target = findCandidate(id);
+    var current = (target && target.interviewLevel) || '';
+    Array.prototype.forEach.call(popup.querySelectorAll('.level-choice'), function (btn) {
+      btn.classList.toggle('is-selected', btn.getAttribute('data-level') === current);
+    });
+    popup.hidden = false;
+    var rect = sel.getBoundingClientRect();
+    var left = Math.min(rect.left, window.innerWidth - popup.offsetWidth - 8);
+    popup.style.left = Math.max(8, left) + 'px';
+    var top = rect.bottom + 6;
+    if (top + popup.offsetHeight > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - popup.offsetHeight - 6); // flip above the badge
+    }
+    popup.style.top = top + 'px';
+  }
+
+  function hideLevelPopup() {
+    var popup = $('#levelPopup');
+    if (popup) popup.hidden = true;
+    levelPopupId = null;
+  }
+
+  function cancelLevelHide() {
+    clearTimeout(levelHideTimer);
+  }
+  function scheduleLevelHide() {
+    cancelLevelHide();
+    levelHideTimer = setTimeout(hideLevelPopup, 180);
+  }
+
+  function setInterviewLevel(id, level) {
+    var target = findCandidate(id);
+    if (!target || target.interviewLevel === level) return;
+    target.interviewLevel = level;
+    target.updatedAt = new Date().toISOString();
+    save(STORAGE_KEY, candidates);
+    toast((target.name || 'Candidate') + ' tagged as ' + level + '.');
+  }
+
   function editCandidate(id) {
     var candidate = candidates.filter(function (c) {
       return c.id === id;
@@ -1740,6 +1796,32 @@
       var sel = e.target.closest('select[data-role="status"]');
       if (!sel) return;
       setStatus(sel.getAttribute('data-id'), sel.value);
+    });
+
+    // Hovering the "Interview" status badge reveals the L1 / L2 box; picking a
+    // level tags the candidate without changing the status.
+    $('#tableWrap').addEventListener('mouseover', function (e) {
+      var sel = e.target.closest ? e.target.closest('select[data-role="status"]') : null;
+      if (!sel || sel.value !== 'Interview') return;
+      showLevelPopup(sel);
+    });
+    $('#tableWrap').addEventListener('mouseout', function (e) {
+      var sel = e.target.closest ? e.target.closest('select[data-role="status"]') : null;
+      if (!sel) return;
+      var popup = $('#levelPopup');
+      var to = e.relatedTarget;
+      if (to && (to === popup || popup.contains(to))) return; // moving into the box
+      scheduleLevelHide();
+    });
+
+    var levelPopupEl = $('#levelPopup');
+    levelPopupEl.addEventListener('mouseenter', cancelLevelHide);
+    levelPopupEl.addEventListener('mouseleave', scheduleLevelHide);
+    levelPopupEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('.level-choice');
+      if (!btn || !levelPopupId) return;
+      setInterviewLevel(levelPopupId, btn.getAttribute('data-level'));
+      hideLevelPopup();
     });
 
     $('#alertDismiss').addEventListener('click', dismissAlert);
