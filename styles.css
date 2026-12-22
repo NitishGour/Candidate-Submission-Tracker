@@ -1224,6 +1224,56 @@ tbody tr:hover {
   box-shadow: 0 0 0 3px var(--ring);
 }
 
+/* Hover box that appears when the mouse is over the "Interview" status badge.
+   It tags the interview level (L1 / L2) without altering the candidate status. */
+.level-popup {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+.level-popup[hidden] {
+  display: none;
+}
+.level-popup-title {
+  margin: 0 0 2px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.level-choice {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+.level-choice:hover {
+  background: #f1f5f9;
+}
+.level-choice.is-selected {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #b45309;
+  font-weight: 600;
+}
+
 /* Empty state */
 .empty {
   border: 1px dashed var(--border-strong);
