@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tab transition preview — Submission Hub</title>
+    <!-- Reuse the real app stylesheet so the preview looks identical -->
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      /* The real app already animates .view; in this preview we drive the
+         animation ourselves so the styles can be compared side by side. */
+      .demo .view {
+        animation: none;
+      }
+
+      @keyframes demoFadeUp {
+        from { opacity: 0; transform: translateY(14px); }
+        to   { opacity: 1; transform: none; }
+      }
+      @keyframes demoSlideRight {
+        from { opacity: 0; transform: translateX(46px); }
+        to   { opacity: 1; transform: none; }
+      }
+      @keyframes demoSlideLeft {
+        from { opacity: 0; transform: translateX(-46px); }
+        to   { opacity: 1; transform: none; }
+      }
+      @keyframes demoZoom {
+        from { opacity: 0; transform: scale(0.965); }
+        to   { opacity: 1; transform: none; }
+      }
+
+      /* 1) Staggered fade-up: the cards rise one after another. */
+      .demo .anim-stagger > * {
+        animation: demoFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .demo .anim-stagger > *:nth-child(1) { animation-delay: 0s; }
+      .demo .anim-stagger > *:nth-child(2) { animation-delay: 0.06s; }
+      .demo .anim-stagger > *:nth-child(3) { animation-delay: 0.12s; }
+      .demo .anim-stagger > *:nth-child(4) { animation-delay: 0.18s; }
+      .demo .anim-stagger > *:nth-child(5) { animation-delay: 0.24s; }
+      .demo .anim-stagger > *:nth-child(6) { animation-delay: 0.3s; }
+
+      /* 2) Directional slide: content enters from the side you moved toward. */
+      .demo .anim-slide.anim-from-right {
+        animation: demoSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .demo .anim-slide.anim-from-left {
+        animation: demoSlideLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      /* 3) Zoom / scale in. */
+      .demo .anim-zoom {
+        animation: demoZoom 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      /* Demo-only control bar */
+      .demo-bar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 26px;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-size: 13px;
+      }
+      .demo-bar strong { margin-right: 4px; }
+      .seg {
+        display: inline-flex;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: #cbd5e1;
+        font: inherit;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+      .seg button.active {
+        background: linear-gradient(90deg, #2563eb, #0d9488);
+        color: #fff;
+      }
+      .demo-replay {
+        margin-left: auto;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: transparent;
+        color: #e2e8f0;
+        font: inherit;
+        padding: 6px 14px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .demo-replay:hover { background: rgba(148, 163, 184, 0.15); }
+      .demo-hint {
+        padding: 6px 26px 0;
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .demo .card { min-height: 96px; }
+      .demo .card.wide { min-height: 150px; }
+      .demo .ph {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 6px 0 0;
+      }
+    </style>
+  </head>
+  <body class="demo">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <img class="sidebar-logo" src="logo.svg" alt="" width="40" height="40" />
+          <div class="sidebar-brand-text">
+            <strong>Submission Hub</strong>
+            <span>Transition preview</span>
+          </div>
+        </div>
+        <nav class="sidebar-nav" id="demoNav">
+          <button type="button" class="nav-item active" data-view="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
+            <span>Dashboard</span>
+          </button>
+          <button type="button" class="nav-item" data-view="candidates">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><path stroke-linecap="round" stroke-linejoin="round" d="M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path stroke-linecap="round" d="M21 19v-1a4 4 0 00-3-3.87M16.5 4.2a3.2 3.2 0 010 6"/></svg>
+            <span>Candidates</span>
+          </button>
+          <button type="button" class="nav-item" data-view="interviews">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><rect x="3" y="5" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M3 10h18M8 3v4M16 3v4"/><path stroke-linecap="round" d="M12 14v3m0 0a1.6 1.6 0 100 .01"/></svg>
+            <span>Interviews</span>
+          </button>
+          <button type="button" class="nav-item" data-view="reports">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="nav-icon"><path stroke-linecap="round" d="M4 20V4m0 16h16"/><rect x="7" y="12" width="3" height="5" rx="1"/><rect x="12" y="8" width="3" height="9" rx="1"/><rect x="17" y="5" width="3" height="12" rx="1"/></svg>
+            <span>Reports</span>
+          </button>
+        </nav>
+      </aside>
+
+      <div class="app-body">
+        <div class="demo-bar">
+          <strong>Transition style:</strong>
+          <span class="seg" id="demoSeg">
+            <button type="button" data-style="stagger" class="active">Staggered fade-up</button>
+            <button type="button" data-style="slide">Directional slide</button>
+            <button type="button" data-style="zoom">Zoom in</button>
+          </span>
+          <button type="button" class="demo-replay" id="demoReplay">Replay</button>
+        </div>
+
+        <header class="topbar">
+          <div class="topbar-title">
+            <h1 id="pageTitle">Dashboard</h1>
+            <p id="pageSubtitle">Overview of your candidate pipeline</p>
+          </div>
+        </header>
+
+        <p class="demo-hint">Click a sidebar tab, switch the style above, or hit Replay to watch the transition again.</p>
+
+        <main class="content">
+          <section class="view" data-view="dashboard">
+            <div class="card"><h2 class="card-title">KPI tiles</h2><p class="ph">Total, in process, interviews, selected, rejected.</p></div>
+            <div class="card wide"><h2 class="card-title">Submission trend</h2><p class="ph">Bar chart placeholder.</p></div>
+            <div class="card"><h2 class="card-title">Pipeline breakdown</h2><p class="ph">Donut placeholder.</p></div>
+            <div class="card"><h2 class="card-title">Upcoming interviews</h2><p class="ph">List placeholder.</p></div>
+          </section>
+
+          <section class="view" data-view="candidates" hidden>
+            <div class="card"><h2 class="card-title">Upload a resume</h2><p class="ph">Drop a PDF or DOCX to auto-fill details.</p></div>
+            <div class="card wide"><h2 class="card-title">Candidate table</h2><p class="ph">Search, filter, sort and edit in place.</p></div>
+            <div class="card"><h2 class="card-title">Filters</h2><p class="ph">Status, month and date range.</p></div>
+          </section>
+
+          <section class="view" data-view="interviews" hidden>
+            <div class="card"><h2 class="card-title">Interview KPIs</h2><p class="ph">Upcoming counts.</p></div>
+            <div class="card wide"><h2 class="card-title">Interview schedule</h2><p class="ph">All scheduled interviews.</p></div>
+            <div class="card"><h2 class="card-title">Reminders</h2><p class="ph">30 minutes before, with bell.</p></div>
+          </section>
+
+          <section class="view" data-view="reports" hidden>
+            <div class="card"><h2 class="card-title">Export to Excel</h2><p class="ph">Month and date-range filters.</p></div>
+            <div class="card wide"><h2 class="card-title">Monthly performance</h2><p class="ph">Submissions, selections, conversion.</p></div>
+            <div class="card"><h2 class="card-title">Summary</h2><p class="ph">Totals for the period.</p></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+        var ORDER = ['dashboard', 'candidates', 'interviews', 'reports'];
+        var TITLES = {
+          dashboard: ['Dashboard', 'Overview of your candidate pipeline'],
+          candidates: ['Candidates', 'Upload resumes, review and manage every submission'],
+          interviews: ['Interviews', 'Every scheduled interview and its reminder status'],
+          reports: ['Reports', 'Monthly performance and Excel exports'],
+        };
+        var current = 'dashboard';
+        var style = 'stagger';
+
+        function viewEl(name) {
+          return document.querySelector('.view[data-view="' + name + '"]');
+        }
+
+        function play(name, dir) {
+          var el = viewEl(name);
+          el.classList.remove('anim-stagger', 'anim-slide', 'anim-zoom', 'anim-from-right', 'anim-from-left');
+          void el.offsetWidth; // force reflow so the animation restarts
+          if (style === 'stagger') {
+            el.classList.add('anim-stagger');
+          } else if (style === 'slide') {
+            el.classList.add('anim-slide', dir < 0 ? 'anim-from-left' : 'anim-from-right');
+          } else {
+            el.classList.add('anim-zoom');
+          }
+        }
+
+        function show(name, dir) {
+          current = name;
+          document.querySelectorAll('.view').forEach(function (v) {
+            v.hidden = v.getAttribute('data-view') !== name;
+          });
+          document.querySelectorAll('#demoNav .nav-item').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-view') === name);
+          });
+          document.getElementById('pageTitle').textContent = TITLES[name][0];
+          document.getElementById('pageSubtitle').textContent = TITLES[name][1];
+          play(name, dir);
+        }
+
+        document.querySelectorAll('#demoNav .nav-item').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var name = btn.getAttribute('data-view');
+            var dir = ORDER.indexOf(name) - ORDER.indexOf(current);
+            show(name, dir === 0 ? 1 : dir);
+          });
+        });
+
+        document.querySelectorAll('#demoSeg button').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            style = btn.getAttribute('data-style');
+            document.querySelectorAll('#demoSeg button').forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            play(current, 1); // re-play the current view in the new style
+          });
+        });
+
+        document.getElementById('demoReplay').addEventListener('click', function () {
+          play(current, 1);
+        });
+
+        // Show the default style once on load.
+        play('dashboard', 1);
+      })();
+    </script>
+  </body>
+</html>
